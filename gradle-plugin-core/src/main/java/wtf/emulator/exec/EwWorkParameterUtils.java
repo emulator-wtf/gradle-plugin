@@ -10,10 +10,11 @@ import org.gradle.api.file.FileCollection;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.provider.Provider;
+import wtf.emulator.DeviceModel;
 
-import java.util.HashSet;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 public class EwWorkParameterUtils {
@@ -65,20 +66,24 @@ public class EwWorkParameterUtils {
     }
 
     // figure out architecture from devices
-    final var versions = devices.get().stream().map(it -> Integer.parseInt(it.get("version"))).collect(Collectors.toSet());
-    final var architectures = new HashSet<>(versions.stream().map(EwWorkParameterUtils::versionToArchitecture).toList());
-    if (architectures.isEmpty()) {
-      architectures.add("x86"); // default is api 30, x86
-    }
+    final var configuredDevices = devices.get();
+    final List<List<String>> deviceArchitectures = configuredDevices.isEmpty()
+      // no devices configured, fall back to the default device
+      ? List.of(deviceToAbis(Map.of()))
+      : configuredDevices.stream().map(EwWorkParameterUtils::deviceToAbis).distinct().toList();
 
-    // find _an_ apk that matches all architectures
+    // find apks that match all available architectures
     final var matchingSplits = elements.stream()
-      .filter(artifact -> architectures.stream().allMatch(arch -> {
-        var match = artifact.getFilters().stream().filter(it ->
-          (it.getFilterType() == FilterConfiguration.FilterType.ABI && arch.equals(it.getIdentifier()))
-        ).findFirst();
-        return match.isPresent();
-      }))
+      .filter(artifact -> deviceArchitectures.stream().allMatch(architectures ->
+        artifact.getFilters().stream().anyMatch(it ->
+          it.getFilterType() == FilterConfiguration.FilterType.ABI && architectures.contains(it.getIdentifier())
+        )
+      ))
+      .toList();
+
+    // pick the split in device ABI preference order (x86_64/x86 come first in DeviceModel.getAbis)
+    final var preferredSplit = deviceArchitectures.get(0).stream()
+      .flatMap(abi -> matchingSplits.stream().filter(it -> hasAbiFilter(it, abi)).limit(1))
       .findFirst();
 
     // universal fallback
@@ -87,30 +92,43 @@ public class EwWorkParameterUtils {
       .filter(it -> it.getFilters().isEmpty())
       .findFirst();
 
-    return matchingSplits
+    // prefer matching split, then universal
+    return preferredSplit
       .or(() -> universal)
-      .orElseThrow(() -> new IllegalArgumentException(buildArchitectureMismatchMessage(architectures)));
+      .orElseThrow(() -> new IllegalArgumentException(buildArchitectureMismatchMessage(deviceArchitectures)));
   }
 
-  private static String buildArchitectureMismatchMessage(Set<String> desiredArchitectures) {
-    if (desiredArchitectures.size() > 1) {
-      return "No matching apk split found that satisfies required architectures: " + String.join(", ", desiredArchitectures) + ".\n" +
+  private static boolean hasAbiFilter(BuiltArtifact artifact, String abi) {
+    return artifact.getFilters().stream().anyMatch(it ->
+      it.getFilterType() == FilterConfiguration.FilterType.ABI && abi.equals(it.getIdentifier())
+    );
+  }
+
+  private static String buildArchitectureMismatchMessage(List<List<String>> desiredArchitectures) {
+    if (desiredArchitectures.size() > 1 || desiredArchitectures.get(0).size() > 1) {
+      final var archLines = desiredArchitectures.stream().map(it -> (
+        "- " + String.join(", ", it)
+      )).collect(Collectors.joining("\n"));
+      return "No matching apk split found that satisfies required architectures:\n" + archLines + "\n" +
         "You may need to enable universal APK generation in your build configuration.";
     }
 
     // we will always have exactly one architecture here
-    final var arch = desiredArchitectures.iterator().next();
+    final var arch = desiredArchitectures.iterator().next().iterator().next();
 
     return "No matching apk split found for " + arch + ".\n" +
       "You may need to enable an apk split for this architecture or turn on universal APK generation in your build configuration.";
   }
 
-  private static String versionToArchitecture(int version) {
-    // TODO(madis) hardcoding this mapping is not very nice
-    // 27 is stuck on x86
-    if (version == 27) {
-      return "x86";
-    }
-    return "x86_64";
+  private static List<String> deviceToAbis(Map<String, String> device) {
+    final var modelName = device.getOrDefault("model", "Pixel7");
+    final var model = Arrays.stream(DeviceModel.values())
+      .filter(it -> it.getCliValue().equals(modelName))
+      .findFirst()
+      .orElse(DeviceModel.PIXEL_7);
+
+    final var version = Integer.parseInt(device.getOrDefault("version", "30"));
+
+    return model.getAbis(version);
   }
 }
