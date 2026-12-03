@@ -23,5 +23,5 @@ dependencyResolutionManagement {
   }
 }
 
-include ':app', ':test'
+include ':app', ':app-arm', ':test'
 include ':baselineprofile'

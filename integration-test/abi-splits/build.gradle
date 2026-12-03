@@ -16,5 +16,6 @@ plugins {
 
 dependencies {
   emulatorwtf(project(":app"))
+  emulatorwtf(project(":app-arm"))
   emulatorwtf(project(":test"))
 }
