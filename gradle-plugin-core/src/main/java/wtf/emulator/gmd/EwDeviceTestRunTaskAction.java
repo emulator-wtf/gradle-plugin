@@ -307,10 +307,7 @@ public abstract class EwDeviceTestRunTaskAction implements DeviceTestRunTaskActi
       @Override
       @Nonnull
       public List<String> getAbis() {
-        return switch (version.get()) {
-          case 23, 24, 27, 28, 29, 30 -> List.of("x86");
-          default -> List.of("x86_64");
-        };
+        return model.get().getAbis(version.get());
       }
 
       @Override
