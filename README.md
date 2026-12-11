@@ -891,7 +891,7 @@ The plugin is compatible with any working combination of these ranges:
 | Component             | Oldest | Newest        |
 |-----------------------|--------|---------------|
 | JDK                   | 17     | 27            |
-| Gradle                | 8.0    | 9.9.3         |
+| Gradle                | 8.0    | 9.9.4         |
 | Android Gradle Plugin | 8.1.0  | 9.6.0-alpha08 |
 
 > [!NOTE]
