@@ -4,5 +4,6 @@
 # - "Made `thingamajig` faster, read more [here](https://example.com)."
 #
 # (Markdown is supported and encouraged)
-unreleased: []
+unreleased:
+  - "Fixed: tests can now be run on API 38 emulators with apk files that only have `arm64-v8a` native libraries."
 
