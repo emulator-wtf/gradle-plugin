@@ -57,7 +57,7 @@ public enum DeviceModel {
       case 30 -> List.of("x86_64", "x86", "arm64-v8a", "armeabi-v7a", "armeabi");
       case 31, 32 -> List.of("x86_64", "arm64-v8a");
       case 33 -> List.of("x86_64");
-      case 34, 35, 36, 37 -> List.of("x86_64", "arm64-v8a");
+      case 34, 35, 36, 37, 38 -> List.of("x86_64", "arm64-v8a");
       default -> List.of("x86_64");
     };
   }
